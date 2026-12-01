@@ -1426,6 +1426,32 @@
   border-color: var(--accent-color);
 }
 
+/* 模型下拉（复用「设置 → AI 助手」模型配置） */
+.ai-setting-group select.ai-model-select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.ai-setting-group select.ai-model-select:focus {
+  border-color: var(--accent-color);
+}
+
+.ai-model-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
 .ai-setting-group input[type="range"] {
   width: 100%;
   accent-color: var(--accent-color);

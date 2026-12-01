@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Note, Folder, Link, RightPanelTab, Theme, TreeNode, NoteRef, AiConfig } from '../types'
+import type { Note, Folder, Link, RightPanelTab, Theme, TreeNode, NoteRef } from '../types'
 import { useAppStore } from './appStore'
 import {
   buildLinks,
@@ -20,7 +20,6 @@ import {
 } from '../workspaces/knowledge/utils/template'
 import { rankSearch } from '../workspaces/knowledge/utils/search'
 import type { SearchHit } from '../workspaces/knowledge/utils/search'
-import { getDefaultConfig } from '../workspaces/knowledge/utils/ai'
 import {
   openVault as fsOpenVault,
   isVaultOpen,
@@ -47,7 +46,6 @@ interface AppState {
   rightPanelWidth: number
   theme: Theme
   searchQuery: string
-  aiConfig: AiConfig
   vaultName: string | null
   vaultReady: boolean
   /** vault/templates/ 下的模板（id = 文件名去 .md → 内容）；不持久化，随 vault 加载刷新 */
@@ -93,7 +91,6 @@ interface AppState {
   /** 从回收站恢复笔记（附录 E E.3.6）：移回原路径并打开 */
   restoreFromTrash: (relPath: string) => Promise<void>
   togglePinForAssistant: (id: string) => void
-  updateAiConfig: (config: Partial<AiConfig>) => void
   openVault: () => Promise<void>
   loadVaultFromDisk: () => Promise<void>
   exportNote: (id: string) => Promise<void>
@@ -297,7 +294,6 @@ export const useStore = create<AppState>()(
       rightPanelWidth: 300,
       theme: 'dark',
       searchQuery: '',
-      aiConfig: getDefaultConfig('ollama'),
       vaultName: null,
       vaultReady: false,
       templates: {},
@@ -714,12 +710,6 @@ export const useStore = create<AppState>()(
         }))
       },
 
-      updateAiConfig: (config: Partial<AiConfig>) => {
-        set((state) => ({
-          aiConfig: { ...state.aiConfig, ...config },
-        }))
-      },
-
       openVault: async () => {
         const result = await fsOpenVault()
         if (result) {
@@ -794,7 +784,6 @@ export const useStore = create<AppState>()(
         notes: state.notes,
         folders: state.folders,
         activeNoteId: state.activeNoteId,
-        aiConfig: state.aiConfig,
         theme: state.theme,
         pinnedForAssistant: state.pinnedForAssistant,
       }),

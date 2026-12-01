@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react'
 import { useStore } from '../../../store/knowledgeStore'
-import { callAi } from '../utils/ai'
+import { useAssistantStore } from '../../../store/assistantStore'
+import { callAi, fromAssistantModel } from '../utils/ai'
 import { electronAPI } from '../../toolbox/utils/electron'
-import type { AiAction, AiProvider } from '../../../types'
+import type { AiAction } from '../../../types'
 import {
   Play,
   Square,
@@ -30,8 +31,15 @@ export default function AiPanel() {
   const activeNoteId = useStore((s) => s.activeNoteId)
   const notes = useStore((s) => s.notes)
   const updateNoteContent = useStore((s) => s.updateNoteContent)
-  const aiConfig = useStore((s) => s.aiConfig)
-  const updateAiConfig = useStore((s) => s.updateAiConfig)
+
+  // 复用「设置 → AI 助手」的模型配置：跟随 activeModel，可在面板内切换
+  const models = useAssistantStore((s) => s.models)
+  const activeModel = useAssistantStore((s) => s.activeModel)
+  const setActiveModel = useAssistantStore((s) => s.setActiveModel)
+
+  // activeModel 可能指向已删除的模型，此时回退到列表第一个
+  const current = models.find((m) => m.name === activeModel) ?? models[0]
+  const aiConfig = current ? fromAssistantModel(current) : null
 
   const [result, setResult] = useState('')
   const [loading, setLoading] = useState(false)
@@ -44,7 +52,7 @@ export default function AiPanel() {
   const activeNote = activeNoteId ? notes[activeNoteId] : null
 
   const handleAction = async (action: AiAction) => {
-    if (!activeNote) return
+    if (!activeNote || !aiConfig) return
     setLoading(true)
     setError('')
     setResult('')
@@ -95,28 +103,18 @@ export default function AiPanel() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const handleProviderChange = (provider: AiProvider) => {
-    if (provider === 'ollama') {
-      updateAiConfig({
-        provider: 'ollama',
-        endpoint: 'http://localhost:11434/v1',
-        model: 'qwen2.5:7b',
-        apiKey: '',
-      })
-    } else {
-      updateAiConfig({
-        provider: 'openai',
-        endpoint: 'https://api.openai.com/v1',
-        model: 'gpt-4o-mini',
-        apiKey: '',
-      })
-    }
-  }
-
   if (!activeNote) {
     return (
       <div className="panel-empty">
         <p>请先选择一个笔记</p>
+      </div>
+    )
+  }
+
+  if (!aiConfig) {
+    return (
+      <div className="panel-empty">
+        <p>请先在「设置 → AI 助手」中添加模型配置</p>
       </div>
     )
   }
@@ -191,81 +189,21 @@ export default function AiPanel() {
         {showSettings && (
           <div className="ai-settings-body">
             <div className="ai-setting-group">
-              <label>服务提供商</label>
-              <div className="provider-switch">
-                <button
-                  className={aiConfig.provider === 'ollama' ? 'active' : ''}
-                  onClick={() => handleProviderChange('ollama')}
-                >
-                  Ollama
-                </button>
-                <button
-                  className={aiConfig.provider === 'openai' ? 'active' : ''}
-                  onClick={() => handleProviderChange('openai')}
-                >
-                  OpenAI
-                </button>
-              </div>
-            </div>
-
-            <div className="ai-setting-group">
-              <label>API 端点</label>
-              <input
-                type="text"
-                value={aiConfig.endpoint}
-                onChange={(e) => updateAiConfig({ endpoint: e.target.value })}
-                placeholder="http://localhost:11434/v1"
-              />
-            </div>
-
-            <div className="ai-setting-group">
-              <label>模型名称</label>
-              <input
-                type="text"
-                value={aiConfig.model}
-                onChange={(e) => updateAiConfig({ model: e.target.value })}
-                placeholder="qwen2.5:7b"
-              />
-            </div>
-
-            {aiConfig.provider === 'openai' && (
-              <div className="ai-setting-group">
-                <label>API Key</label>
-                <input
-                  type="password"
-                  value={aiConfig.apiKey}
-                  onChange={(e) => updateAiConfig({ apiKey: e.target.value })}
-                  placeholder="sk-..."
-                />
-              </div>
-            )}
-
-            <div className="ai-setting-row">
-              <div className="ai-setting-group">
-                <label>温度 ({aiConfig.temperature})</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="2"
-                  step="0.1"
-                  value={aiConfig.temperature}
-                  onChange={(e) =>
-                    updateAiConfig({ temperature: parseFloat(e.target.value) })
-                  }
-                />
-              </div>
-              <div className="ai-setting-group">
-                <label>最大 Token</label>
-                <input
-                  type="number"
-                  value={aiConfig.maxTokens}
-                  onChange={(e) =>
-                    updateAiConfig({ maxTokens: parseInt(e.target.value) || 2048 })
-                  }
-                  min={256}
-                  max={32768}
-                />
-              </div>
+              <label>模型（与 AI 助手共用配置）</label>
+              <select
+                className="ai-model-select"
+                value={current.name}
+                onChange={(e) => setActiveModel(e.target.value)}
+              >
+                {models.map((m) => (
+                  <option key={m.name} value={m.name}>
+                    {m.name} · {m.model}
+                  </option>
+                ))}
+              </select>
+              <p className="ai-model-hint">
+                模型列表在「设置 → AI 助手」中维护，此处切换即切换助手的活跃模型。
+              </p>
             </div>
           </div>
         )}

@@ -108,6 +108,22 @@ async function readStream(
   return fullContent
 }
 
+/**
+ * 复用「设置 → AI 助手」的模型配置：AssistantModelConfig（apiUrl/maxOutputTokens）
+ * 映射为知识库 callAi 所需的 AiConfig（endpoint/maxTokens）。
+ * openai-compatible 视为 openai 类型（同样的 chat/completions 协议）。
+ */
+export function fromAssistantModel(m: AssistantModelConfig): AiConfig {
+  return {
+    provider: m.provider === 'ollama' ? 'ollama' : 'openai',
+    endpoint: m.apiUrl,
+    model: m.model,
+    apiKey: m.apiKey,
+    temperature: m.temperature,
+    maxTokens: m.maxOutputTokens,
+  }
+}
+
 export function getDefaultConfig(provider: 'ollama' | 'openai'): AiConfig {
   if (provider === 'ollama') {
     return {
