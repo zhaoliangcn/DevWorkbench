@@ -46,13 +46,12 @@ export interface AssistantBridge {
   }>
   /** 会话管理：开启新会话（以最近一次启动配置重建助手） */
   sessionNew: () => Promise<{ success: boolean; error?: string; status: AssistantStatus | null }>
-  /** 会话管理：恢复历史会话（续写原轨迹文件，并回放历史对话进上下文） */
+  /** 会话管理：恢复历史会话（续写原轨迹文件，由上游回放历史事件重建上下文） */
   sessionResume: (file: string) => Promise<{
     success: boolean
     error?: string
     status: AssistantStatus | null
     replayed?: number
-    truncated?: number
   }>
   /** 技能预设进阶（切片 H.2）：工具清单与运行时工具子集 */
   toolsList: () => Promise<{ success: boolean; error?: string; names: string[] }>

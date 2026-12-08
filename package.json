@@ -1,6 +1,6 @@
 {
   "name": "devworkbench",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "DevWorkbench - 一站式开发者工作台，融合知识库管理与开发工具箱",
   "author": "DevWorkbench Contributors",
   "license": "MIT",
@@ -29,7 +29,7 @@
     "chokidar": "^5.0.0",
     "cors": "^2.8.6",
     "crypto-js": "^4.2.0",
-    "dev-assistant-ts": "git+https://github.com/zhaoliangcn/dev-assistant-ts.git#9723f34ad5c64218437123c4298d56e010c67141",
+    "dev-assistant-ts": "git+https://github.com/zhaoliangcn/dev-assistant-ts.git#7e7624f59c305ea621d795b2ac9dcbacf3fd541b",
     "dompurify": "^3.4.16",
     "express": "^5.2.1",
     "ioredis": "^6.0.0",

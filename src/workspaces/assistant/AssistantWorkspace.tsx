@@ -287,7 +287,7 @@ export function AssistantWorkspace() {
       role: 'status',
       content:
         res.replayed && res.replayed > 0
-          ? `已恢复会话（回放 ${res.replayed} 条历史消息${res.truncated ? `，较早 ${res.truncated} 条未回放` : ''}），可直接继续对话`
+          ? `已恢复会话（回放 ${res.replayed} 条历史消息），可直接继续对话`
           : '已恢复会话（该会话暂无对话记录）',
     })
   }

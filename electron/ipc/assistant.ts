@@ -10,7 +10,6 @@ import { SessionStore } from '../../node_modules/dev-assistant-ts/dist/persist/s
 import { getVaultPath } from './vault.js'
 import { registerToolboxTools, TOOLBOX_TOOL_NAMES } from './assistant-tools.js'
 import { registerKnowledgeTools } from './knowledge-tools.js'
-import { replaySessionContext } from './session-replay.js'
 import { findOutsidePath } from './assistant-path-guard.js'
 
 /**
@@ -345,8 +344,7 @@ function currentStatus(): AssistantStatus {
 
 /**
  * 按配置组装并启动 App（会话管理：start / session:new / session:resume 共用）。
- * resumeFile 传入时续写既有会话文件（SessionStore 复用原 sessionId）；
- * 注意 resume 只续写轨迹文件、不回放模型上下文——调用方需自行回放（见 replaySessionContext）。
+ * resumeFile 传入时由上游 App.create 恢复会话：续写既有轨迹文件并回放历史事件重建上下文。
  */
 async function launchApp(options: AssistantStartInput, resumeFile?: string): Promise<App> {
   const working = await resolveWorkingDir(options.workingDir)
@@ -450,7 +448,7 @@ function registerAssistantIpc() {
 
   ipcMain.handle(
     'assistant:session:resume',
-    async (_event, file: string): Promise<{ success: boolean; error?: string; status: AssistantStatus | null; replayed?: number; truncated?: number }> => {
+    async (_event, file: string): Promise<{ success: boolean; error?: string; status: AssistantStatus | null; replayed?: number }> => {
       if (runBusy) return { success: false, error: 'Agent 正在执行，无法切换会话', status: null }
       if (!lastStartOptions) return { success: false, error: '助手尚未启动过，无可用启动配置', status: null }
       // 会话文件必须位于当前工作目录的 .dev-assistant-store 下（与 history:read 同一校验）
@@ -464,12 +462,14 @@ function registerAssistantIpc() {
         }
         rejectAllPendingApprovals()
         const next = await launchApp(lastStartOptions, file)
-        // resumeFile 只续写轨迹文件、不回放内存上下文：这里把历史对话回放进 ContextManager，
-        // 使恢复后的会话对模型可见（否则"继续会话"是失忆的）
+        // 上游 App.create 已按 resumeFile 自动回放历史事件重建上下文（含工具调用、
+        // 以最近一次 context_compression 为起点），宿主侧不再重复回放
         const events = (await SessionStore.readEvents(file)) as Array<Record<string, unknown>>
-        const r = replaySessionContext(next.agent.getContext(), events)
+        const replayed = events.filter(
+          (e) => e.type === 'user_message' || e.type === 'assistant_message' || e.type === 'system_message',
+        ).length
         app = next
-        return { success: true, status: currentStatus(), replayed: r.replayed, truncated: r.truncated }
+        return { success: true, status: currentStatus(), replayed }
       } catch (e) {
         return { success: false, error: errMessage(e), status: null }
       }
