@@ -118,6 +118,10 @@ function FileTreeNode({ entry, depth }: NodeProps) {
 
 function ChildList({ parentRel, depth }: { parentRel: string; depth: number }) {
   const children = useExplorerStore((s) => s.children[parentRel])
+  const error = useExplorerStore((s) => s.dirErrors[parentRel])
+  if (error) {
+    return <div className="explorer-child-empty" style={{ paddingLeft: 20 + depth * 14 }} title={error}>{error}</div>
+  }
   if (!children) return <div className="explorer-child-empty" style={{ paddingLeft: 20 + depth * 14 }}>…</div>
   if (children.length === 0) {
     return <div className="explorer-child-empty" style={{ paddingLeft: 20 + depth * 14 }}>（空目录）</div>
@@ -134,6 +138,7 @@ function ChildList({ parentRel, depth }: { parentRel: string; depth: number }) {
 export function FileTree() {
   const root = useExplorerStore((s) => s.root)
   const rootChildren = useExplorerStore((s) => s.children[''])
+  const rootError = useExplorerStore((s) => s.dirErrors[''])
   const pickRootAndSet = useExplorerStore((s) => s.pickRootAndSet)
 
   if (!root) {
@@ -143,6 +148,17 @@ export function FileTree() {
         <p>选择一个项目根目录开始浏览</p>
         <button className="assistant-btn" onClick={() => void pickRootAndSet()}>
           打开文件夹
+        </button>
+      </div>
+    )
+  }
+  if (rootError) {
+    return (
+      <div className="explorer-tree-empty" title={rootError}>
+        <FolderOpen size={32} />
+        <p>{rootError}</p>
+        <button className="assistant-btn" onClick={() => void pickRootAndSet()}>
+          重新选择文件夹
         </button>
       </div>
     )

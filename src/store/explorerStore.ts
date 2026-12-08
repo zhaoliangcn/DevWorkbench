@@ -76,6 +76,8 @@ interface ExplorerStore {
   expanded: Record<string, boolean>
   children: Record<string, ExplorerEntry[]>
   loadingDirs: Record<string, boolean>
+  /** 目录加载失败原因（避免 IPC 异常时永久停留在「加载中」） */
+  dirErrors: Record<string, string>
   tabs: ExplorerTab[]
   activeTabId: string | null
 
@@ -127,6 +129,7 @@ export const useExplorerStore = create<ExplorerStore>()((set, get) => ({
   expanded: {},
   children: {},
   loadingDirs: {},
+  dirErrors: {},
   tabs: [],
   activeTabId: null,
 
@@ -165,6 +168,8 @@ export const useExplorerStore = create<ExplorerStore>()((set, get) => ({
       recentRoots: recents,
       expanded: {},
       children: {},
+      loadingDirs: {},
+      dirErrors: {},
       tabs: [],
       activeTabId: null,
     })
@@ -187,20 +192,35 @@ export const useExplorerStore = create<ExplorerStore>()((set, get) => ({
   },
 
   loadDir: async (rel) => {
-    const { root, loadingDirs: busy } = get()
+    const { root, loadingDirs } = get()
     const api = explorerAPI()
-    if (!root || !api || busy[rel]) return
-    set({ loadingDirs: { ...get().loadingDirs, [rel]: true } })
-    const r = await api.list(root, rel)
-    const children = { ...get().children }
-    if (r.success && r.entries) {
-      children[rel] = r.entries
-    } else {
-      children[rel] = []
+    if (!root || !api || loadingDirs[rel]) return
+    const clearError = { ...get().dirErrors }
+    delete clearError[rel]
+    set({ loadingDirs: { ...loadingDirs, [rel]: true }, dirErrors: clearError })
+    try {
+      const r = await api.list(root, rel)
+      const children = { ...get().children }
+      const dirErrors = { ...get().dirErrors }
+      if (r.success && r.entries) {
+        children[rel] = r.entries
+        delete dirErrors[rel]
+      } else {
+        // 失败不再伪装成空目录：保留错误原因，文件树可显示并重试
+        children[rel] = []
+        dirErrors[rel] = r.error ?? '目录加载失败'
+      }
+      set({ children, dirErrors })
+    } catch (e) {
+      set({
+        children: { ...get().children, [rel]: [] },
+        dirErrors: { ...get().dirErrors, [rel]: e instanceof Error ? e.message : String(e) },
+      })
+    } finally {
+      const loading = { ...get().loadingDirs }
+      delete loading[rel]
+      set({ loadingDirs: loading })
     }
-    const loadingDirs = { ...get().loadingDirs }
-    delete loadingDirs[rel]
-    set({ children, loadingDirs })
   },
 
   refreshDir: async (rel) => {

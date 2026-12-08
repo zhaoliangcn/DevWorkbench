@@ -12,6 +12,7 @@ import { registerToolboxTools, TOOLBOX_TOOL_NAMES } from './assistant-tools.js'
 import { registerKnowledgeTools } from './knowledge-tools.js'
 import { findOutsidePath } from './assistant-path-guard.js'
 import { repairToolArgsJson } from './assistant-tool-args.js'
+import { approveRoot } from './explorer.js'
 
 /**
  * AI 助手 IPC（assistant:* 命名空间，对齐设计文档 Phase 6 + 附录 B/C）。
@@ -586,7 +587,10 @@ function registerAssistantIpc() {
     if (result.canceled || result.filePaths.length === 0) {
       return { success: true, canceled: true, path: '' }
     }
-    return { success: true, canceled: false, path: result.filePaths[0] }
+    const chosen = result.filePaths[0]
+    // 与 explorer:pickRoot 同权登记：设置页选的目录同步为左侧文件树根后，explorer:list 才放行
+    approveRoot(chosen)
+    return { success: true, canceled: false, path: chosen }
   })
 
   // ---------- 会话历史（切片 F，C.8 dsh 借鉴：Trajectory 事件流查看） ----------
