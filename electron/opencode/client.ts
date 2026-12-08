@@ -317,7 +317,7 @@ interface OpencodeErrorBody {
 
 async function toOpencodeError(res: Response): Promise<OpencodeError> {
   const raw = await res.text().catch(() => '')
-  let body: OpencodeErrorBody | null = null
+  let body: OpencodeErrorBody | null
   try {
     body = raw ? (JSON.parse(raw) as OpencodeErrorBody) : null
   } catch {

@@ -146,7 +146,7 @@ export async function runSession(client: OpencodeClient, options: RunSessionOpti
   } catch (e) {
     // 还没 start 就失败：订阅都建不起来（401/网络），让调用方拿到原始错误
     if (!started) {
-      deadline && clearTimeout(deadline)
+      if (deadline) clearTimeout(deadline)
       options.signal?.removeEventListener('abort', onOuterAbort)
       ac.abort()
       throw e

@@ -62,6 +62,20 @@ describe('knowledge-index 扫描与检索', () => {
   let dir1: string
   let dir2: string
 
+  /** 增量事件是异步落索引（fire-and-forget），并行跑测试时固定等待不可靠，改为轮询 */
+  async function waitFor(assert: () => void, timeoutMs = 3000): Promise<void> {
+    const start = Date.now()
+    for (;;) {
+      try {
+        assert()
+        return
+      } catch (e) {
+        if (Date.now() - start > timeoutMs) throw e
+        await new Promise((r) => setTimeout(r, 10))
+      }
+    }
+  }
+
   beforeAll(async () => {
     dir1 = await fs.mkdtemp(path.join(os.tmpdir(), 'kb-idx-a-'))
     dir2 = await fs.mkdtemp(path.join(os.tmpdir(), 'kb-idx-b-'))
@@ -100,20 +114,20 @@ describe('knowledge-index 扫描与检索', () => {
     // add：外部新增文件
     await fs.writeFile(path.join(dir1, 'fresh.md'), '新文件含 quantum', 'utf8')
     notifyVaultEvent('fresh.md', 'add', dir1)
-    await new Promise((r) => setTimeout(r, 30))
-    expect(indexSearch('quantum').map((h) => h.relPath)).toContain('fresh.md')
+    await waitFor(() => expect(indexSearch('quantum').map((h) => h.relPath)).toContain('fresh.md'))
 
     // change：内容更新反映到索引
     await fs.writeFile(path.join(dir1, 'fresh.md'), '改成 relay 主题', 'utf8')
     notifyVaultEvent('fresh.md', 'change', dir1)
-    await new Promise((r) => setTimeout(r, 30))
-    expect(indexSearch('quantum')).toHaveLength(0)
-    expect(indexSearch('relay').map((h) => h.relPath)).toContain('fresh.md')
+    await waitFor(() => {
+      expect(indexSearch('quantum')).toHaveLength(0)
+      expect(indexSearch('relay').map((h) => h.relPath)).toContain('fresh.md')
+    })
 
     // unlink：真实场景磁盘文件已删除，索引同步移除
     await fs.rm(path.join(dir1, 'fresh.md'))
     notifyVaultEvent('fresh.md', 'unlink', dir1)
-    expect(indexSearch('relay')).toHaveLength(0)
+    await waitFor(() => expect(indexSearch('relay')).toHaveLength(0))
 
     // 错误 vault 根 / trash 路径：忽略
     expect(indexedCount()).toBe(2)

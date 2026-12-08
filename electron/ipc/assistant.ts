@@ -11,6 +11,7 @@ import { getVaultPath } from './vault.js'
 import { registerToolboxTools, TOOLBOX_TOOL_NAMES } from './assistant-tools.js'
 import { registerKnowledgeTools } from './knowledge-tools.js'
 import { findOutsidePath } from './assistant-path-guard.js'
+import { repairToolArgsJson } from './assistant-tool-args.js'
 
 /**
  * AI 助手 IPC（assistant:* 命名空间，对齐设计文档 Phase 6 + 附录 B/C）。
@@ -307,6 +308,40 @@ function installLlmVisibility(instance: App) {
 }
 
 /**
+ * 工具参数 JSON 修复：在流式 toolCallDelta 阶段修复字符串值内未转义的引号/裸控制字符。
+ * 上游 ensureValidArgsJson 遇到此类非法 JSON 会整体丢弃为 {}，finish 等工具因此缺参并反复重试。
+ */
+function installToolArgsRepair(instance: App) {
+  const client = instance.llm as unknown as {
+    callStream: (...args: unknown[]) => Promise<AsyncGenerator<unknown>>
+  }
+  const origCallStream = client.callStream.bind(client)
+  client.callStream = async (...args) => {
+    const gen = await origCallStream(...args)
+    return (async function* () {
+      for await (const event of gen) {
+        const delta = event as {
+          kind?: string
+          call?: { function?: { name?: string; arguments?: string } }
+        }
+        const argsJson = delta.call?.function?.arguments
+        if (delta.kind === 'toolCallDelta' && typeof argsJson === 'string') {
+          const fixed = repairToolArgsJson(argsJson)
+          if (fixed !== argsJson) {
+            yield {
+              ...delta,
+              call: { ...delta.call, function: { ...delta.call?.function, arguments: fixed } },
+            }
+            continue
+          }
+        }
+        yield event
+      }
+    })()
+  }
+}
+
+/**
  * 工作目录解析：显式设置优先（须存在且为目录），否则跟随知识库 Vault。
  * 会话存储（.dev-assistant-store）与 Agent 的文件操作均以此目录为根。
  */
@@ -380,6 +415,8 @@ async function launchApp(options: AssistantStartInput, resumeFile?: string): Pro
   installPathGuard(next.tools, working.dir)
   // LLM 调用可见化（修 2）：重试/故障转移/首响应耗时广播到渲染端
   installLlmVisibility(next)
+  // 工具参数修复：必须在 Agent 消费流之前包装 callStream
+  installToolArgsRepair(next)
   // 工具箱纯函数工具注入（缺省全部 toolbox_*）；先装技能过滤器再装审批包装
   installToolFilter(next.tools)
   registerToolboxTools(next.tools, options.extraToolNames ?? [...TOOLBOX_TOOL_NAMES])
