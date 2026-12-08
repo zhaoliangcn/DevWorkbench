@@ -20,12 +20,13 @@ function syncAssistantWorkdir(path: string) {
   const api = window.electronAPI?.assistant
   if (!api || !st.status?.running) return
   const active = st.models.find((m) => m.name === st.activeModel) ?? st.models[0]
-  // 模型未就绪（无 key 且非 ollama）时不重启，避免无谓报错
-  if (!active || (active.apiKey.length === 0 && active.provider !== 'ollama')) return
+  // 模型未就绪（无 key 且非 ollama/opencode）时不重启，避免无谓报错
+  if (!active || (active.apiKey.length === 0 && active.provider !== 'ollama' && active.provider !== 'opencode')) return
   void (async () => {
     try {
       const res = await api.start({
         models: st.models,
+        activeModel: active.name,
         schedulerEnabled: true,
         approvalEnabled: st.approvalEnabled,
         policy: st.policy,

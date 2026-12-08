@@ -123,6 +123,36 @@ export function SettingsWorkspace() {
 
   const handleResetWorkingDir = () => setWorkingDir('')
 
+  // OpenCode 免费模型：本地服务发现 + 模型清单（失败不阻塞其他设置）
+  const [ocModels, setOcModels] = useState<OpencodeModelInfo[]>([])
+  const [ocInfo, setOcInfo] = useState<{ available: boolean; bridgeUrl: string | null; error?: string } | null>(null)
+  const [ocLoading, setOcLoading] = useState(false)
+
+  const loadOpencode = async (refresh = false) => {
+    setOcLoading(true)
+    try {
+      if (refresh) await electronAPI.opencodeRefresh()
+      const [status, list] = await Promise.all([electronAPI.opencodeStatus(), electronAPI.opencodeModels()])
+      setOcInfo({
+        available: status.available && list.success,
+        bridgeUrl: status.bridgeUrl,
+        error: status.error ?? list.error,
+      })
+      if (list.success) setOcModels(list.models)
+    } catch (e) {
+      setOcInfo({ available: false, bridgeUrl: null, error: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setOcLoading(false)
+    }
+  }
+
+  // 挂载时拉取 OpenCode 本地服务状态（外部系统，异步回调内 setState），规则在此为误报
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    void loadOpencode()
+  }, [])
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   useEffect(() => {
     ;(async () => {
       try {
@@ -227,40 +257,100 @@ export function SettingsWorkspace() {
                   Provider
                   <select
                     value={m.provider}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const provider = e.target.value as AssistantModelConfig['provider']
+                      if (provider === 'opencode') {
+                        const firstFree = ocModels.find((o) => o.free) ?? ocModels[0]
+                        updateModel(m.name, {
+                          provider,
+                          apiKey: '',
+                          model: firstFree ? firstFree.id : m.model,
+                        })
+                        return
+                      }
                       updateModel(m.name, {
-                        provider: e.target.value as AssistantModelConfig['provider'],
+                        provider,
                         apiUrl:
-                          e.target.value === 'ollama'
+                          provider === 'ollama'
                             ? 'http://localhost:11434/v1'
-                            : e.target.value === 'openai'
+                            : provider === 'openai'
                               ? 'https://api.openai.com/v1'
                               : m.apiUrl,
                       })
-                    }
+                    }}
                   >
                     <option value="ollama">ollama</option>
                     <option value="openai">openai</option>
                     <option value="openai-compatible">openai-compatible</option>
+                    <option value="opencode">opencode（本地免费模型）</option>
                   </select>
                 </label>
-                <label>
-                  模型
-                  <input
-                    value={m.model}
-                    onChange={(e) => updateModel(m.name, { model: e.target.value })}
-                    placeholder="qwen2.5:7b / gpt-4o-mini"
-                  />
-                </label>
-                <label className="assistant-model-grid-wide">
-                  API 端点
-                  <input
-                    value={m.apiUrl}
-                    onChange={(e) => updateModel(m.name, { apiUrl: e.target.value })}
-                    placeholder="http://localhost:11434/v1"
-                  />
-                </label>
-                {m.provider !== 'ollama' && (
+                {m.provider === 'opencode' ? (
+                  <label>
+                    模型
+                    <span className="assistant-model-picker">
+                      <select
+                        value={m.model}
+                        onChange={(e) => updateModel(m.name, { model: e.target.value })}
+                      >
+                        {m.model && !ocModels.some((o) => o.id === m.model) && (
+                          <option value={m.model}>{m.model}（当前）</option>
+                        )}
+                        {ocModels.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.free ? '★ ' : ''}
+                            {o.name} · {o.id}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        className="assistant-btn"
+                        onClick={() => void loadOpencode(true)}
+                        disabled={ocLoading}
+                      >
+                        {ocLoading ? '读取中…' : '刷新'}
+                      </button>
+                    </span>
+                  </label>
+                ) : (
+                  <label>
+                    模型
+                    <input
+                      value={m.model}
+                      onChange={(e) => updateModel(m.name, { model: e.target.value })}
+                      placeholder="qwen2.5:7b / gpt-4o-mini"
+                    />
+                  </label>
+                )}
+                {m.provider === 'opencode' && (
+                  <div className="assistant-model-grid-wide assistant-model-note">
+                    {ocInfo?.available
+                      ? `已连接 OpenCode 本地服务（${ocModels.length} 个模型）。工具走 OpenCode 自带的 shell/read/edit 等，审批墙照常生效。`
+                      : `未连接 OpenCode 服务：${ocInfo?.error ?? '请先启动并登录 OpenCode 桌面端'}`}
+                    {ocInfo?.bridgeUrl && (
+                      <>
+                        <br />
+                        知识库 AI 桥接端点：<code>{ocInfo.bridgeUrl}</code>（模型名如
+                        <code>opencode/deepseek-v4.1-flash-free</code>，API Key 见 userData/api-config.json）
+                      </>
+                    )}
+                    <br />
+                    免费额度为账号级、临时；建议优先使用
+                    <code> deepseek-v4.1-flash-free </code>/
+                    <code> glm-5.3-flash-free </code>（零保留）。部分免费模型可能收集数据或地区受限，勿提交机密内容。
+                  </div>
+                )}
+                {m.provider !== 'opencode' && (
+                  <label className="assistant-model-grid-wide">
+                    API 端点
+                    <input
+                      value={m.apiUrl}
+                      onChange={(e) => updateModel(m.name, { apiUrl: e.target.value })}
+                      placeholder="http://localhost:11434/v1"
+                    />
+                  </label>
+                )}
+                {m.provider !== 'ollama' && m.provider !== 'opencode' && (
                   <label className="assistant-model-grid-wide">
                     API Key
                     <input
@@ -271,27 +361,31 @@ export function SettingsWorkspace() {
                     />
                   </label>
                 )}
-                <label>
-                  温度 ({m.temperature})
-                  <input
-                    type="range"
-                    min="0"
-                    max="2"
-                    step="0.1"
-                    value={m.temperature}
-                    onChange={(e) => updateModel(m.name, { temperature: parseFloat(e.target.value) })}
-                  />
-                </label>
-                <label>
-                  最大 Token
-                  <input
-                    type="number"
-                    value={m.maxOutputTokens}
-                    min="256"
-                    max="32768"
-                    onChange={(e) => updateModel(m.name, { maxOutputTokens: parseInt(e.target.value) || 2048 })}
-                  />
-                </label>
+                {m.provider !== 'opencode' && (
+                  <label>
+                    温度 ({m.temperature})
+                    <input
+                      type="range"
+                      min="0"
+                      max="2"
+                      step="0.1"
+                      value={m.temperature}
+                      onChange={(e) => updateModel(m.name, { temperature: parseFloat(e.target.value) })}
+                    />
+                  </label>
+                )}
+                {m.provider !== 'opencode' && (
+                  <label>
+                    最大 Token
+                    <input
+                      type="number"
+                      value={m.maxOutputTokens}
+                      min="256"
+                      max="32768"
+                      onChange={(e) => updateModel(m.name, { maxOutputTokens: parseInt(e.target.value) || 2048 })}
+                    />
+                  </label>
+                )}
               </div>
             </div>
           ))}

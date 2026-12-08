@@ -941,6 +941,29 @@
   grid-column: span 2;
 }
 
+/* OpenCode 模型选择：下拉 + 刷新按钮 */
+.assistant-model-picker {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.assistant-model-picker select {
+  flex: 1;
+  min-width: 0;
+}
+
+.assistant-model-picker .assistant-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.assistant-model-note {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  word-break: break-all;
+}
+
 .assistant-model-actions {
   display: flex;
   gap: 8px;

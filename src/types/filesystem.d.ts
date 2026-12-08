@@ -645,6 +645,12 @@ interface ElectronAPI {
     getPathForFile: (file: File) => string
     onProgress: (callback: (p: SecFileProgress) => void) => () => void
   }
+  opencode: {
+    /** OpenCode 本地服务（免费模型）：状态 / 模型清单 / 重新发现 */
+    status: () => Promise<OpencodeStatus>
+    models: () => Promise<{ success: boolean; models: OpencodeModelInfo[]; error?: string }>
+    refresh: () => Promise<boolean>
+  }
 }
 
 /** 文件保险柜列表条目（仅解锁态可得，name 已解密） */
@@ -753,10 +759,33 @@ interface AssistantHistoryEvent {
 
 interface AssistantModelConfig {
   name: string
-  provider: 'openai' | 'openai-compatible' | 'ollama'
+  provider: 'openai' | 'openai-compatible' | 'ollama' | 'opencode'
   apiUrl: string
   apiKey: string
   model: string
   temperature: number
   maxOutputTokens: number
+}
+
+/** OpenCode 本地服务状态（渲染层只读摘要） */
+interface OpencodeStatus {
+  available: boolean
+  url?: string
+  version?: string
+  modelCount?: number
+  bridgeUrl: string | null
+  error?: string
+}
+
+/** OpenCode 免费模型摘要（设置页选择用） */
+interface OpencodeModelInfo {
+  id: string
+  providerID: string
+  modelID: string
+  name: string
+  free: boolean
+  tools: boolean
+  context: number
+  output: number
+  status: string
 }

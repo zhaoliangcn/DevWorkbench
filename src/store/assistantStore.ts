@@ -112,6 +112,16 @@ const DEFAULT_MODELS: AssistantModelConfig[] = [
     temperature: 0.7,
     maxOutputTokens: 2048,
   },
+  {
+    // 本地 OpenCode 免费模型（不设为默认活跃；无需 API Key，apiUrl 留空=自动发现服务）
+    name: 'opencode',
+    provider: 'opencode',
+    apiUrl: '',
+    apiKey: '',
+    model: 'opencode/deepseek-v4.1-flash-free',
+    temperature: 0.7,
+    maxOutputTokens: 2048,
+  },
 ]
 
 let msgSeq = 1

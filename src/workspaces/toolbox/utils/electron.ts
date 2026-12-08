@@ -255,6 +255,18 @@ export interface ElectronAPIAdapter {
     payload: { id?: string; name: string; kind: string; value: string }
   ) => Promise<{ success: boolean; error?: string }>
   vaultDelete: (password: string, id: string) => Promise<{ success: boolean; error?: string }>
+
+  /** OpenCode 本地服务（免费模型）：状态 / 模型清单 / 重新发现 */
+  opencodeStatus: () => Promise<{
+    available: boolean
+    url?: string
+    version?: string
+    modelCount?: number
+    bridgeUrl: string | null
+    error?: string
+  }>
+  opencodeModels: () => Promise<{ success: boolean; models: OpencodeModelInfo[]; error?: string }>
+  opencodeRefresh: () => Promise<boolean>
 }
 
 // 默认 mock 实现，用于纯 Web 环境
@@ -433,6 +445,12 @@ const mockAPI: ElectronAPIAdapter = {
   vaultGet: () => Promise.resolve({ success: false, value: '', error: 'Web 环境不支持保险库' }),
   vaultPut: () => Promise.resolve({ success: false, error: 'Web 环境不支持保险库' }),
   vaultDelete: () => Promise.resolve({ success: false, error: 'Web 环境不支持保险库' }),
+
+  opencodeStatus: () =>
+    Promise.resolve({ available: false, bridgeUrl: null, error: 'Web 环境不支持 OpenCode' }),
+  opencodeModels: () =>
+    Promise.resolve({ success: false, models: [], error: 'Web 环境不支持 OpenCode' }),
+  opencodeRefresh: () => Promise.resolve(false),
 }
 
 function createElectronAPI(): ElectronAPIAdapter {
@@ -548,6 +566,10 @@ function createElectronAPI(): ElectronAPIAdapter {
     vaultGet: (password, id) => bridge.secvault.get(password, id),
     vaultPut: (password, payload) => bridge.secvault.put(password, payload),
     vaultDelete: (password, id) => bridge.secvault.del(password, id),
+
+    opencodeStatus: () => bridge.opencode.status(),
+    opencodeModels: () => bridge.opencode.models(),
+    opencodeRefresh: () => bridge.opencode.refresh(),
   }
 }
 

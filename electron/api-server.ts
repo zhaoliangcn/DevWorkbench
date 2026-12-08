@@ -3,14 +3,22 @@ import cors from 'cors'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ApiConfig } from './api-config'
+import { mountOpencodeBridge } from './opencode/bridge.js'
 
 const app = express()
 let server: ReturnType<typeof app.listen> | null = null
 let vaultDir: string | null = null
 let storedApiKey: string = ''
+let listeningPort: number | null = null
 
 app.use(cors())
 app.use(express.json({ limit: '10mb' }))
+
+// OpenAI 兼容桥接（方案 A）：把 OpenCode 的免费模型暴露成 /v1/chat/completions，
+// 供知识库 AI 使用。仅回环地址 + DevWorkbench API Key 鉴权，与 /api 路由共用同一把 key。
+mountOpencodeBridge(app, {
+  getApiKey: () => storedApiKey,
+})
 
 // Types
 interface Note {
@@ -619,6 +627,7 @@ export function startApiServer(config: ApiConfig): Promise<number> {
     // 否则最终一次 EADDRINUSE 会以未捕获异常崩掉主进程
     const tryListen = (port: number, attempt: number): void => {
       const s = app.listen(port, config.host, () => {
+        listeningPort = port
         console.log(`[API] Server running on http://${config.host}:${port}`)
         if (!settled) {
           settled = true
@@ -647,8 +656,14 @@ export function stopApiServer(): void {
   if (server) {
     server.close()
     server = null
+    listeningPort = null
     console.log('[API] Server stopped')
   }
+}
+
+/** 实际监听端口（端口自增后与配置值可能不同）；未启动时返回 null */
+export function getApiListeningPort(): number | null {
+  return listeningPort
 }
 
 export function setVaultPath(p: string): void {

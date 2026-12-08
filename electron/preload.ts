@@ -296,6 +296,14 @@ const api = {
       return () => ipcRenderer.removeListener('assistant:events', listener)
     },
   },
+  opencode: {
+    /** OpenCode 本地服务（免费模型）：{available,url,version,modelCount,bridgeUrl,error} */
+    status: () => ipcRenderer.invoke('opencode:status'),
+    /** 可用模型列表（provider/model + free/tools/context） */
+    models: () => ipcRenderer.invoke('opencode:models'),
+    /** 服务重启后密码轮换：清空端点发现缓存 */
+    refresh: () => ipcRenderer.invoke('opencode:refresh'),
+  },
   explorer: {
     /** 开发助手：项目文件浏览与编辑（explorer:*，root+rel 每次传参 + 主进程路径校验） */
     pickRoot: () => ipcRenderer.invoke('explorer:pickRoot'),

@@ -23,6 +23,7 @@ import { registerSmbIpc } from './ipc/smb.js'
 import { registerEnvfileIpc } from './ipc/envfile.js'
 import { registerSecvaultIpc } from './ipc/secvault.js'
 import { registerExplorerIpc } from './ipc/explorer.js'
+import { registerOpencodeIpc } from './ipc/opencode.js'
 import { registerBrowserIpc, stopBrowserAll } from './ipc/browser.js'
 import { registerSecFileIpc, lockSecFileOnQuit } from './ipc/secfile.js'
 
@@ -128,6 +129,8 @@ app.whenReady().then(async () => {
   registerSecvaultIpc()
   // 开发助手: 项目文件浏览与编辑（explorer:* 命名空间）
   registerExplorerIpc()
+  // OpenCode 本地服务（opencode:* 命名空间，免费模型发现 + 桥接端点）
+  registerOpencodeIpc()
 
   createWindow()
 
